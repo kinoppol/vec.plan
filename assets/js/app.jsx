@@ -90,7 +90,7 @@ function App() {
               <span>กำลังสวมสิทธิ์เป็น <b>{meta.user.name}</b> (โดย {meta.impersonator.name})</span>
               <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={async () => {
                 try { await post('auth/impersonate_stop'); } catch (e) { /* session gone: reload shows login */ }
-                window.location.hash = '#users'; window.location.reload();
+                window.location.hash = '#/users'; window.location.reload();
               }}>กลับเป็นตัวเอง</button>
             </div>
           )}
