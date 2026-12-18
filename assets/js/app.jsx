@@ -84,6 +84,16 @@ function App() {
         <Sidebar page={navPage} collapsed={collapsed} onNavigate={p => { setMobileOpen(false); navigate(p); }} />
         {mobileOpen && <div className="backdrop only-mobile" style={{ zIndex: 79 }} onClick={() => setMobileOpen(false)} />}
         <div className="main">
+          {meta.impersonator && (
+            <div className="row wrap" style={{ gap: 10, padding: '8px 16px', background: 'var(--orange-bg, #fff4e5)', color: 'var(--orange-fg, #9a4b00)', fontSize: 13, borderBottom: '1px solid var(--line)' }}>
+              <Icon name="users" size={16} />
+              <span>กำลังสวมสิทธิ์เป็น <b>{meta.user.name}</b> (โดย {meta.impersonator.name})</span>
+              <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={async () => {
+                try { await post('auth/impersonate_stop'); } catch (e) { /* session gone: reload shows login */ }
+                window.location.hash = '#users'; window.location.reload();
+              }}>กลับเป็นตัวเอง</button>
+            </div>
+          )}
           <Topbar onToggle={() => window.innerWidth <= 860 ? setMobileOpen(o => !o) : setCollapsed(c => !c)} onLogout={logout} />
           <main className="content" key={route.page + '|' + version + '|' + JSON.stringify(route.params)}>
             {PAGES[page]()}

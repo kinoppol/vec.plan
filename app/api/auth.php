@@ -80,4 +80,16 @@ return [
         readfile($path);
         exit;
     },
+
+    // Ends "act as another user" and returns to the admin's own account.
+    'POST impersonate_stop' => function () {
+        $real = (int)($_SESSION['impersonator'] ?? 0);
+        if (!$real) fail('ไม่ได้สวมสิทธิ์ผู้ใช้อื่นอยู่');
+        $as = (int)($_SESSION['uid'] ?? 0);
+        session_regenerate_id(true);
+        $_SESSION['uid'] = $real;
+        unset($_SESSION['impersonator']);
+        audit('auth.impersonate_stop', 'user', $as);
+        return ['ok' => true];
+    },
 ];

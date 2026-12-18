@@ -201,4 +201,21 @@ return [
         audit('user.reset_password', 'user', $id);
         return ['ok' => true];
     },
+
+    // Act as another user of this institution (to see and do what they see). Another admin cannot be impersonated.
+    'POST impersonate' => function () {
+        $admin = require_admin();
+        if (!empty($_SESSION['impersonator'])) fail('กำลังสวมสิทธิ์ผู้ใช้อื่นอยู่ กลับเป็นตัวเองก่อน');
+        $target = institution_user((int)(body()['id'] ?? 0));
+        if ((int)$target['id'] === (int)$admin['id']) fail('เลือกผู้ใช้คนอื่น');
+        if (!(int)$target['active']) fail('บัญชีนี้ปิดใช้งานอยู่');
+        $st = db()->prepare("SELECT 1 FROM role_assignments WHERE user_id = ? AND role IN ('admin', 'super_admin') LIMIT 1");
+        $st->execute([$target['id']]);
+        if ($st->fetch()) fail('สวมสิทธิ์ผู้ดูแลระบบคนอื่นไม่ได้', 403);
+        audit('auth.impersonate_start', 'user', (int)$target['id'], null, ['username' => $target['username']]);
+        session_regenerate_id(true);
+        $_SESSION['impersonator'] = (int)$admin['id'];
+        $_SESSION['uid'] = (int)$target['id'];
+        return ['ok' => true];
+    },
 ];

@@ -1,6 +1,15 @@
 <?php
 declare(strict_types=1);
 
+/** The admin acting as this user, or null. */
+function impersonator_info(): ?array
+{
+    if (empty($_SESSION['impersonator'])) return null;
+    $st = db()->prepare('SELECT id, name FROM users WHERE id = ?');
+    $st->execute([(int)$_SESSION['impersonator']]);
+    return $st->fetch() ?: null;
+}
+
 // Bootstrap data for the SPA: who am I, which fiscal year, and master data lists.
 return [
     'GET index' => function () {
@@ -57,6 +66,7 @@ return [
                 // Single mode: the system admin sees the page that switches to multi-institution mode.
                 'institutions' => !is_multi() && $tenancy['system_admin'], 'ai_config' => has_role('admin', $fyId)],
             'assistant' => Assistant::publicInfo(),
+            'impersonator' => impersonator_info(),
             'tenancy' => $tenancy,
             'role_labels' => ROLES,
             'units' => $q('SELECT id, parent_id, name, kind, code, student_count_vc, student_count_hvc, active, sort FROM org_units WHERE institution_id = ? ORDER BY sort, id'),

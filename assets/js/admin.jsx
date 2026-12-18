@@ -9,6 +9,10 @@ function UsersPage() {
   const [roles, setRoles] = useState(null);
   const [pwd, setPwd] = useState(null);
   if (!meta.permissions.admin) return <Forbidden />;
+  const impersonate = async u => {
+    if (!confirm('สวมสิทธิ์เป็น ' + u.name + '?\nทุกการกระทำจะบันทึกในนามผู้ใช้นี้ พร้อมระบุว่าคุณเป็นผู้ดำเนินการ')) return;
+    try { await post('users/impersonate', { id: u.id }); window.location.hash = ''; window.location.reload(); } catch (e) { toast(e.message, 'err'); }
+  };
   const users = data ? data.users.filter(u => !q || (u.username + ' ' + u.name + ' ' + (u.email || '')).toLowerCase().includes(q.toLowerCase())) : [];
   return (
     <div className="stack">
@@ -41,6 +45,8 @@ function UsersPage() {
                 <button className="btn sm" onClick={() => setEdit(u)}>แก้ไข</button>{' '}
                 <button className="btn sm" onClick={() => setRoles(u)}>บทบาท</button>{' '}
                 <button className="btn sm" onClick={() => setPwd(u)}>รีเซ็ตรหัสผ่าน</button>
+                {+u.active && +u.id !== meta.user.id && !u.roles.some(r => r.role === 'admin' || r.role === 'super_admin') ? <Fragment>{' '}
+                  <button className="btn sm" title="เข้าใช้ระบบในนามผู้ใช้นี้ เห็นและทำได้เท่าที่ผู้ใช้นี้ทำได้" onClick={() => impersonate(u)}>สวมสิทธิ์</button></Fragment> : null}
               </td>
             </tr>
           ))}</tbody>

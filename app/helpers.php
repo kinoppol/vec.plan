@@ -435,6 +435,10 @@ function user_avatar(int $id): ?string
 function audit(string $action, ?string $subjectType = null, $subjectId = null, $before = null, $after = null): void
 {
     $uid = $_SESSION['uid'] ?? null;
+    // While an admin acts as another user, the row stays the user's but says who really did it.
+    if (!empty($_SESSION['impersonator'])) {
+        $after = (is_array($after) ? $after : ($after === null ? [] : ['value' => $after])) + ['impersonated_by' => (int)$_SESSION['impersonator']];
+    }
     db()->prepare('INSERT INTO audit_logs (institution_id, user_id, action, subject_type, subject_id, `before`, `after`, ip, user_agent)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
         ->execute([
