@@ -747,11 +747,13 @@ function UpdatePage() {
         </Alert>
       )}
       {data.available && (
-        <div className="card card-b metric-list">
-          <div><span>รุ่นปัจจุบัน</span><span className="mono">{s.hash} · {s.subject}</span></div>
-          <div><span>วันที่ของรุ่น</span><span>{thDate(s.date, true)}</span></div>
-          <div><span>สาขา</span><span className="mono">{s.branch} → {s.upstream}</span></div>
-          <div><span>ไฟล์ที่แก้บนเซิร์ฟเวอร์ (จะถูกทับ)</span><span>{s.changed.length ? s.changed.length + ' ไฟล์' : 'ไม่มี'}</span></div>
+        <div className="card card-b">
+          {[['รุ่นปัจจุบัน', <span><span className="mono">{s.hash}</span> · {s.subject}</span>], ['วันที่ของรุ่น', thDate(s.date, true)],
+            ['สาขา', <span className="mono">{s.branch} → {s.upstream}</span>], ['ไฟล์ที่แก้บนเซิร์ฟเวอร์ (จะถูกทับ)', s.changed.length ? s.changed.length + ' ไฟล์' : 'ไม่มี']].map(([k, v]) => (
+            <div key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 220px) minmax(0, 1fr)', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--row-line)', fontSize: 13 }}>
+              <span className="muted">{k}</span><span style={{ overflowWrap: 'anywhere' }}>{v}</span>
+            </div>
+          ))}
         </div>
       )}
       {data.available && s.changed.length > 0 && (
