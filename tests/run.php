@@ -697,7 +697,7 @@ $oaSince = fn() => setting('oa_sync_since', null, 1);
 test('RVC-ONE settings come from one config file; the authorize URL is built from it', function () {
     $c = RvcOne::config();
     eq('cl_9cfd5dfdba', $c['client_id']);
-    eq('http://workspace.rvc.ac.th/oa/index.php?client_id=cl_9cfd5dfdba&redirect_uri=https%3A%2F%2Fplan.rvc.ac.th%2Fweb%2Fauth%2Fcallback&state=abc',
+    eq('https://workspace.rvc.ac.th/oa/index.php?client_id=cl_9cfd5dfdba&redirect_uri=https%3A%2F%2Fplan.rvc.ac.th%2Fweb%2Fauth%2Fcallback&state=abc',
         RvcOne::authorizeUrl('abc'));
 });
 test('verify_token: valid → user, invalid → null, endpoint down → exception; malformed tokens are not sent', function () use (&$oaVerify, $oaLog) {

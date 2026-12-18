@@ -271,6 +271,12 @@ class RvcOne
         for ($i = 1; ; $i++) {
             try {
                 $res = self::$transport ? (self::$transport)($method, $url, $headers, $body) : self::curl($method, $url, $headers, $body);
+                // A leftover http:// URL gets 301 → https from Cloudflare. curl would turn the POST into a GET and drop the body,
+                // so resend it ourselves — same method, body and Basic auth — but only once, and only to https on the same host.
+                if (in_array($res[0], [301, 302, 307, 308], true) && self::isHttpsUpgrade($url, (string)($res[2] ?? ''))) {
+                    $url = (string)$res[2];
+                    $res = self::$transport ? (self::$transport)($method, $url, $headers, $body) : self::curl($method, $url, $headers, $body);
+                }
                 if ($res[0] < 500 || $i >= $attempts) return $res;
             } catch (RuntimeException $e) {
                 if ($i >= $attempts) throw $e;
@@ -279,6 +285,15 @@ class RvcOne
         }
     }
 
+    private static function isHttpsUpgrade(string $from, string $to): bool
+    {
+        $a = parse_url($from);
+        $b = parse_url($to);
+        return is_array($a) && is_array($b) && ($a['scheme'] ?? '') === 'http' && ($b['scheme'] ?? '') === 'https'
+            && strcasecmp((string)($a['host'] ?? ''), (string)($b['host'] ?? '')) === 0;
+    }
+
+    /** [status, body, redirect target]. Never follows redirects itself (see request()). */
     private static function curl(string $method, string $url, array $headers, ?string $body): array
     {
         $timeout = (int)(self::config()['timeout'] ?? 15);
@@ -289,8 +304,8 @@ class RvcOne
         ]);
         if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
         $raw = curl_exec($ch);
-        if ($raw === false) throw new RuntimeException('เชื่อมต่อ RVC-ONE ไม่ได้: ' . curl_error($ch));
-        return [(int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), (string)$raw];
+        if ($raw === false) throw new RuntimeException('เชื่อมต่อ RVC-ONE ไม่ได้ (curl error ' . curl_errno($ch) . ': ' . curl_error($ch) . ')');
+        return [(int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), (string)$raw, (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL)];
     }
 }
 

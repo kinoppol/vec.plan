@@ -3,10 +3,11 @@
 // client_secret is never committed: enter it in the app (สถานศึกษา › การเชื่อมต่อ RVC-ONE, stored encrypted),
 // or on the server set the environment variable OA_CLIENT_SECRET, or put
 // ['client_secret' => '...'] in config/oa.local.php (git-ignored), which overrides any key below.
+// RVC-ONE sits behind a Cloudflare tunnel that only serves https: plain http answers 301 instead of JSON.
 return [
-    'authorize_url'   => 'http://workspace.rvc.ac.th/oa/index.php',
-    'verify_url'      => 'http://workspace.rvc.ac.th/oa/api/verify_token.php',
-    'users_url'       => 'http://workspace.rvc.ac.th/oa/api/users.php',
+    'authorize_url'   => 'https://workspace.rvc.ac.th/oa/index.php',
+    'verify_url'      => 'https://workspace.rvc.ac.th/oa/api/verify_token.php',
+    'users_url'       => 'https://workspace.rvc.ac.th/oa/api/users.php',
     'client_id'       => 'cl_9cfd5dfdba',
     'client_secret'   => getenv('OA_CLIENT_SECRET') ?: null,
     // Must match the registered redirect_uri character for character.
