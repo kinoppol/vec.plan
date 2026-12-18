@@ -16,6 +16,7 @@ const PAGES = {
   users: () => <UsersPage />,
   migrations: () => <MigrationsPage />,
   backups: () => <BackupsPage />,
+  update: () => <UpdatePage />,
   audit: () => <AuditPage />,
   assistant: () => <AssistantSettingsPage />,
 };

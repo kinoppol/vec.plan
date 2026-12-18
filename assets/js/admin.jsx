@@ -675,4 +675,117 @@ function AuditPage() {
   );
 }
 
-Object.assign(window, { UsersPage, UserEditor, RoleEditor, ResetPassword, InstitutionsPage, MigrationsPage, CreateMigration, BackupsPage, CreateBackup, AuditPage, LoginMethods, OaConnection });
+// ------------------------------------------------------------------ self-update (git fetch + reset --hard)
+const UPDATE_STEPS = {
+  check: ['เชื่อมต่อ remote', 'ดึงข้อมูล commit ล่าสุด (git fetch)', 'เปรียบเทียบกับรุ่นปัจจุบัน'],
+  run: ['ดึงโค้ดล่าสุด (git fetch)', 'อัปเดตไฟล์ (git reset --hard)', 'ล้างแคช OPcache', 'ปรับโครงสร้างฐานข้อมูล (migration)', 'บันทึกประวัติการอัปเดต'],
+};
+
+/** Full-screen "working" overlay: git gives no real progress, so the step text advances by time and stops at the last one. */
+function BusyOverlay({ title, steps }) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => { const t = setInterval(() => setSec(s => s + 1), 1000); return () => clearInterval(t); }, []);
+  const step = steps[Math.min(Math.floor(sec / 6), steps.length - 1)];
+  const warn = sec >= 320 ? 'เกินเวลาที่กำหนด หากหน้าไม่เปลี่ยนให้เปิดหน้านี้ใหม่เพื่อดูผลล่าสุด'
+    : sec >= 90 ? 'ใช้เวลานานกว่าปกติ (เครือข่ายช้าหรือ migration ใหญ่) — ระบบยังทำงานอยู่ กรุณารอ'
+    : 'กรุณาอย่าปิดหรือรีเฟรชหน้านี้จนกว่าจะเสร็จ';
+  return (
+    <div className="busy-overlay" role="alertdialog" aria-live="polite" aria-label={title}>
+      <div className="busy-box">
+        <div className="busy-spin" aria-hidden="true" />
+        <p className="busy-title">{title}</p>
+        <div className="busy-step">{step}…</div>
+        <div className="busy-bar" aria-hidden="true" />
+        <div className="busy-meta">ผ่านไป {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')} นาที</div>
+        <div className="busy-warn">{warn}</div>
+      </div>
+    </div>
+  );
+}
+
+function UpdatePage() {
+  const { meta, toast } = useApp();
+  const { data, error, loading, reload } = useApi('system/update_status');
+  const [busy, setBusy] = useState(null);
+  const [check, setCheck] = useState(null);
+  const [result, setResult] = useState(null);
+  if (!meta.permissions.system) return <Forbidden />;
+  const go = async kind => {
+    if (kind === 'run' && !confirm('อัปเดตระบบเป็นรุ่นล่าสุด?' + (data.status.changed.length ? '\nไฟล์ที่แก้บนเซิร์ฟเวอร์ ' + data.status.changed.length + ' ไฟล์จะถูกทับ' : '') + '\nย้อนคืนไม่ได้')) return;
+    setBusy(kind);
+    try {
+      if (kind === 'check') { setCheck(await post('system/update_check')); }
+      else {
+        const r = await post('system/update_run');
+        setResult(r); setCheck(null);
+        if (r.ok) toast('อัปเดตเป็น ' + r.to + ' แล้ว — กำลังโหลดหน้าใหม่', 'ok');
+        if (r.ok) setTimeout(() => window.location.reload(), 2500);
+      }
+    } catch (e) { toast(e.message, 'err'); }
+    finally { setBusy(null); reload(); }
+  };
+  if (loading && !data) return <Skeleton />;
+  if (error) return <LoadError error={error} onRetry={reload} />;
+  const s = data.status;
+  return (
+    <div className="stack">
+      <PageHead crumb="ผู้ดูแลระบบ" title="อัปเดตระบบ">
+        {data.available && <Fragment>
+          <button className="btn" onClick={() => go('check')} disabled={!!busy || !!data.permission}>ตรวจอัปเดต</button>
+          <button className="btn primary" onClick={() => go('run')} disabled={!!busy || !!data.permission}>อัปเดตตอนนี้</button>
+        </Fragment>}
+      </PageHead>
+      {busy && <BusyOverlay title={busy === 'check' ? 'กำลังตรวจหาอัปเดต' : 'กำลังอัปเดตระบบ'} steps={UPDATE_STEPS[busy]} />}
+      {!data.available && (
+        <Alert tone="orange" title="อัปเดตผ่านหน้าเว็บไม่ได้">
+          {data.reason}<div className="xs" style={{ marginTop: 6 }}>อัปเดตเองบนเซิร์ฟเวอร์: <code>sudo -u www-data git -C &lt;โฟลเดอร์ระบบ&gt; fetch origin && sudo -u www-data git -C &lt;โฟลเดอร์ระบบ&gt; reset --hard origin/main</code> แล้วรัน migration ที่หน้า Migrations ฐานข้อมูล</div>
+        </Alert>
+      )}
+      {data.permission && (
+        <Alert tone="red" title={'บัญชี ' + data.permission.user + ' เขียนไฟล์ของระบบได้ไม่ครบ'}>
+          ตัวอย่างไฟล์: {data.permission.files.join(', ')}<div style={{ marginTop: 6 }}>แก้ครั้งเดียวบนเซิร์ฟเวอร์: <code>{data.permission.fix}</code></div>
+        </Alert>
+      )}
+      {data.available && (
+        <div className="card card-b metric-list">
+          <div><span>รุ่นปัจจุบัน</span><span className="mono">{s.hash} · {s.subject}</span></div>
+          <div><span>วันที่ของรุ่น</span><span>{thDate(s.date, true)}</span></div>
+          <div><span>สาขา</span><span className="mono">{s.branch} → {s.upstream}</span></div>
+          <div><span>ไฟล์ที่แก้บนเซิร์ฟเวอร์ (จะถูกทับ)</span><span>{s.changed.length ? s.changed.length + ' ไฟล์' : 'ไม่มี'}</span></div>
+        </div>
+      )}
+      {data.available && s.changed.length > 0 && (
+        <Alert tone="orange" title="ไฟล์เหล่านี้ถูกแก้บนเซิร์ฟเวอร์และจะถูกทับเมื่ออัปเดต"><div className="xs mono">{s.changed.map(c => <div key={c}>{c}</div>)}</div></Alert>
+      )}
+      {check && (check.ok ? (
+        <div className="card">
+          <div className="card-h"><h3>{check.commits.length ? 'มีรุ่นใหม่ ' + check.commits.length + ' commit' : 'เป็นรุ่นล่าสุดแล้ว'}</h3></div>
+          {check.commits.length > 0 && <div className="table-wrap"><table className="tbl dense"><tbody>{check.commits.map(c => (
+            <tr key={c.hash}><td className="mono xs">{c.hash}</td><td className="sm nowrap">{thDate(c.date, true)}</td><td className="sm">{c.author}</td><td className="sm">{c.subject}</td></tr>
+          ))}</tbody></table></div>}
+        </div>
+      ) : <Alert tone="red" title="ตรวจอัปเดตไม่สำเร็จ">{check.message}<details><summary className="xs">ผลลัพธ์ของ git</summary><pre className="xs">{check.output}</pre></details></Alert>)}
+      {result && (
+        <Alert tone={result.ok ? 'green' : 'red'} title={result.ok ? 'อัปเดตสำเร็จ ' + result.from + ' → ' + result.to : 'อัปเดตไม่สำเร็จ'}>
+          {result.message}
+          {result.migrations && result.migrations.length > 0 && <div className="sm">migration: {result.migrations.map(m => m.name + (m.ok ? ' ✓' : ' ✗ ' + (m.error || ''))).join(', ')}</div>}
+          <details><summary className="xs">ผลลัพธ์ของ git</summary><pre className="xs" style={{ whiteSpace: 'pre-wrap' }}>{result.output}</pre></details>
+        </Alert>
+      )}
+      {data.available && (
+        <div className="card">
+          <div className="card-h"><h3>ประวัติการอัปเดต</h3></div>
+          <div className="table-wrap"><table className="tbl dense">
+            <thead><tr><th>เวลา</th><th>ผู้ดำเนินการ</th><th>ผล</th></tr></thead>
+            <tbody>{data.history.map((h, i) => { const a = JSON.parse(h.after || '{}'); return (
+              <tr key={i}><td className="sm nowrap">{thDate(h.created_at, true)}</td><td className="sm">{h.user_name || '—'}</td>
+                <td className="sm">{a.ok ? 'สำเร็จ ' + a.from + ' → ' + a.to : 'ไม่สำเร็จ: ' + (a.message || '')}</td></tr>
+            ); })}{data.history.length === 0 && <tr><td colSpan={3} className="sm muted">ยังไม่เคยอัปเดตผ่านหน้านี้</td></tr>}</tbody>
+          </table></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+Object.assign(window, { UpdatePage, UsersPage, UserEditor, RoleEditor, ResetPassword, InstitutionsPage, MigrationsPage, CreateMigration, BackupsPage, CreateBackup, AuditPage, LoginMethods, OaConnection });

@@ -405,3 +405,18 @@ textarea.code { font-family: var(--mono); font-size: 12.5px; }
 .stackbar > div:first-child { border-radius: 4px 0 0 4px; }
 .stackbar > div:last-child { border-radius: 0 4px 4px 0; }
 .stackbar > div:only-child { border-radius: 4px; }
+
+/* self-update: full-screen "working" overlay */
+.busy-overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);animation:busyIn .2s ease-out}
+.busy-box{background:var(--surface,#fff);color:var(--text,#0f172a);border-radius:20px;padding:28px 32px;width:min(420px,90vw);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.busy-spin{width:56px;height:56px;margin:0 auto 16px;border-radius:50%;border:5px solid var(--track,#e2e8f0);border-top-color:#6366f1;animation:busySpin .9s linear infinite}
+.busy-title{font-size:1.15rem;font-weight:700;margin:0 0 6px}
+.busy-step{min-height:1.5em;color:var(--text-2,#475569)}
+.busy-bar{height:6px;border-radius:99px;background:var(--track,#e2e8f0);overflow:hidden;margin:16px 0 10px}
+.busy-bar::before{content:"";display:block;height:100%;width:40%;border-radius:inherit;background:linear-gradient(90deg,#6366f1,#8b5cf6);animation:busyBar 1.4s ease-in-out infinite}
+.busy-meta{font-size:.85rem;color:var(--muted,#64748b)}
+.busy-warn{font-size:.85rem;color:#b45309;margin-top:8px}
+@keyframes busySpin{to{transform:rotate(360deg)}}
+@keyframes busyBar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@keyframes busyIn{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.busy-spin,.busy-bar::before{animation-duration:3s}.busy-overlay{animation:none}}

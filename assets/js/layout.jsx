@@ -130,11 +130,12 @@ const NAV = [
   { id: 'users', label: 'ผู้ใช้และบทบาท', icon: 'users', perm: 'admin' },
   { id: 'migrations', label: 'Migrations ฐานข้อมูล', icon: 'db', perm: 'system' },
   { id: 'backups', label: 'สำรองข้อมูล', icon: 'archive', perm: 'system' },
+  { id: 'update', label: 'อัปเดตระบบ', icon: 'download', perm: 'system' },
   { id: 'audit', label: 'บันทึกการใช้งาน', icon: 'history', perm: 'audit' },
   { id: 'assistant', label: 'ผู้ช่วย AI', icon: 'sparkle', perm: 'ai_config' },
 ];
 // The central admin (multi-institution mode) has no institution data: only the admin pages.
-const CENTRAL_PAGES = ['institutions', 'migrations', 'backups', 'audit'];
+const CENTRAL_PAGES = ['institutions', 'migrations', 'backups', 'update', 'audit'];
 const PHASE_NAME = { 2: 'ระยะที่ 2', 3: 'ระยะที่ 3', 4: 'ระยะที่ 4' };
 
 function visibleNav(perms, isPlannerLike) {

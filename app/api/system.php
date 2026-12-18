@@ -259,4 +259,46 @@ return [
             'upload_max_filesize' => ini_get('upload_max_filesize'),
         ];
     },
+
+    // ---------------------------------------------------------------- self-update from git (system admin only)
+    'GET update_status' => function () {
+        sys_admin();
+        $s = new SelfUpdate();
+        if ($why = $s->unavailable()) return ['available' => false, 'reason' => $why, 'version' => APP_VERSION];
+        $st = db()->prepare("SELECT a.created_at, a.after, u.name AS user_name FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
+            WHERE a.action = 'system.self_update' ORDER BY a.id DESC LIMIT 10");
+        $st->execute();
+        return ['available' => true, 'version' => APP_VERSION, 'status' => $s->status(), 'permission' => $s->permissionProblem(), 'history' => $st->fetchAll()];
+    },
+
+    'POST update_check' => function () {
+        sys_admin();
+        @set_time_limit(180);
+        session_write_close();   // don't block the admin's other tabs while git talks to the remote
+        $s = new SelfUpdate();
+        if ($why = $s->unavailable()) fail($why);
+        if ($p = $s->permissionProblem()) fail('บัญชี ' . $p['user'] . ' เขียนไฟล์ของระบบได้ไม่ครบ แก้ด้วย: ' . $p['fix']);
+        return $s->check();
+    },
+
+    'POST update_run' => function () {
+        $u = sys_admin();
+        @set_time_limit(300);
+        session_write_close();
+        $s = new SelfUpdate();
+        if ($why = $s->unavailable()) fail($why);
+        if ($p = $s->permissionProblem()) fail('บัญชี ' . $p['user'] . ' เขียนไฟล์ของระบบได้ไม่ครบ แก้ด้วย: ' . $p['fix']);
+        $r = $s->update();
+        $migrations = null;
+        if ($r['ok']) {
+            try {
+                $migrations = migrator()->migrate((int)$u['id']);
+            } catch (Throwable $e) {
+                $migrations = [['name' => '-', 'ok' => false, 'error' => $e->getMessage()]];
+            }
+        }
+        audit('system.self_update', 'system', null, null, ['ok' => $r['ok'], 'from' => $r['from'] ?? null, 'to' => $r['to'] ?? null,
+            'message' => $r['message'] ?? null, 'migrations' => $migrations, 'output' => mb_substr((string)$r['output'], 0, 4000)]);
+        return $r + ['migrations' => $migrations];
+    },
 ];
